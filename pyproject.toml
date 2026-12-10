@@ -8,8 +8,13 @@ dependencies = [
     "duckdb>=2.0.1",
     "geopandas>=1.2.1",
     "marimo>=0.26.1",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
     "osmnx>=2.2.0",
+    "pyarrow>=26.0.1",
     "scikit-learn>=1.9.1",
+    "scipy>=1.18.1",
+    "shapely>=2.2.0",
 ]
 
 [project.scripts]
