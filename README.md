@@ -8,7 +8,7 @@ GST.200UB *Advanced GIS Analysis 2*, University of Graz, WS 2026 · Mid-term pro
 
 We reproduce the method of Liu (2021), *Identifying urban land use social functional units: a case study using OSM data* (International Journal of Digital Earth 14(12), 1798–1817, doi:[10.1080/17538947.2021.1988161](https://doi.org/10.1080/17538947.2021.1988161)). The paper clusters OpenStreetMap building polygons with a polygon-aware DBSCAN and merges each cluster into a "functional unit". For residential buildings in Beijing it reports a search radius Eps of 106 m and 110 clusters.
 
-We apply the same workflow to residential buildings in the district of Lend, Graz. With the paper's tag-based selection, only 33 % of Lend's buildings are tagged as residential and 45 % carry only `building=yes`. The paper's Eps rule chooses 38 m, which gives 31 clusters, about 13 % noise and a median of 11 buildings per cluster. When we also count `building=yes` inside `landuse=residential`, Eps drops to 27 m and the cluster count rises to 48. The method can be reproduced, but its results depend strongly on OSM tagging completeness. The Eps rule ("fewest noise") always picks the largest candidate, and cluster counts cannot be compared with Beijing; only Eps can.
+We apply the same workflow to residential buildings in the district of Lend, Graz. With the paper's tag-based selection, only 33 % of Lend's buildings are tagged as residential and 45 % carry only `building=yes`. The paper's Eps rule chooses 38 m, which gives 31 clusters, about 13 % noise and a median of 11 buildings per cluster. The method can be reproduced, but buildings tagged only `building=yes` are left out, so the result depends on OSM tagging completeness. The Eps rule ("fewest noise") always picks the largest candidate, and cluster counts cannot be compared with Beijing; only Eps can.
 
 ## Repository structure
 
@@ -18,8 +18,7 @@ GIS-Midterm-GR2/
 ├── src/                         # helper code  (TODO group: describe what is in here, or delete the line)
 ├── data/                        # cached OSM downloads (parquet), created on first run
 │   ├── lend_gebaeude.parquet    #   buildings
-│   ├── lend_grenze.parquet      #   district boundary
-│   └── lend_landuse.parquet     #   landuse=residential polygons
+│   └── lend_grenze.parquet      #   district boundary
 ├── figures/                     # output figures 01–06 (written by the notebook)
 ├── pyproject.toml               # dependencies (managed with uv)
 ├── uv.lock                      # exact package versions
@@ -69,10 +68,7 @@ All settings are in the first settings cell of the notebook:
 | `EPS` | `None` | search radius in m; `None` = automatic (paper rule) |
 | `POLY_DEGREE` | `6` | degree of the polynomial fitted to the k-distance curve |
 | `BUFFER_M` | `20` | buffer in m used to merge a cluster into a functional unit |
-| `YES_IN_LANDUSE` | `False` | `True`: `building=yes` inside `landuse=residential` also counts as residential |
 | `BASEMAP` | `True` | grey Esri basemap behind the maps (needs contextily + internet) |
-
-To reproduce our adaptation run, set `YES_IN_LANDUSE = True` and run all cells again.
 
 **Note on reproducibility:** the notebook downloads OSM only if `data/*.parquet` does not exist. To get exactly our results, use the cached files from this repository. Deleting `data/` downloads the current OSM state, and the numbers will change.
 
@@ -91,19 +87,18 @@ To reproduce our adaptation run, set `YES_IN_LANDUSE = True` and run all cells a
 - **Study area and classes:** only residential buildings in one district of Graz instead of three classes for Beijing.
 - **Symmetric expansion:** the paper's centroid-to-polygon neighbourhood is not symmetric (A can reach B while B cannot reach A). This produced clusters with 1–3 buildings. We keep the paper's core-point definition but expand clusters in both directions. A few small clusters remain because of the order in which border buildings are assigned.
 - **Functional units:** ±20 m buffer closing instead of the paper's construction; the buffer is fixed and does not depend on Eps.
-- **Adaptation run:** `building=yes` inside `landuse=residential` counted as residential (`YES_IN_LANDUSE = True`).
 - The paper publishes no code, and its appendix link is a placeholder ("XXX"). The polynomial degree is not reported, so we chose 6.
 
 ## Results (Lend, OSM download 2026-12-13)
 
-| | Beijing (paper) | Lend, original tags | Lend, + `building=yes` in residential landuse |
-|---|---|---|---|
-| Eps | 106 m | 38 m | 27 m |
-| Clusters | 110 | 31 | 48 |
-| Noise | n/a | ≈13 % | *(TODO group: fill in)* |
-| Median buildings per cluster | n/a | 11 | *(TODO)* |
+| | Beijing (paper) | Lend (ours) |
+|---|---|---|
+| Eps | 106 m | 38 m |
+| Clusters | 110 | 31 |
+| Noise | n/a | ≈13 % |
+| Median buildings per cluster | n/a | 11 |
 
-Eps candidates for the original run: 17, 23, 30 and 38 m.
+Eps candidates: 17, 23, 30 and 38 m.
 
 ## Figures
 
@@ -118,9 +113,9 @@ Eps candidates for the original run: 17, 23, 30 and 38 m.
 
 ## Data provenance and licences
 
-- **Buildings, district boundary, `landuse=residential`:** © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/). Downloaded 2026-12-13 with osmnx (Overpass API / Nominatim). Vector data; positional accuracy depends on individual mappers.
+- **Buildings and district boundary:** © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/). Downloaded 2026-12-13 with osmnx (Overpass API / Nominatim). Vector data; positional accuracy depends on individual mappers.
 - **Basemap:** Esri World Gray Canvas via contextily, display only, © Esri. Not used in the analysis.
-- **Known biases:** incomplete building tags (45 % only `building=yes` in Lend), untagged garages and sheds count as buildings, and buildings near the district boundary lose neighbours on the other side (edge effect).
+- **Known biases:** buildings tagged only `building=yes` (45 % in Lend) are excluded from the residential selection, so residential areas are under-represented; untagged garages and sheds count as buildings, and buildings near the district boundary lose neighbours on the other side (edge effect).
 
 ## Team
 
@@ -128,8 +123,14 @@ Eps candidates for the original run: 17, 23, 30 and 38 m.
 
 ## AI use
 
-*(TODO group: short disclosure of where AI tools were used, as required by the course.)*
+Tools used: Claude, Perplexity​
+
+How we used AI:​
+
+Code improvement: AI suggestions helped us refine and simplify our Python code, including structure and readability.
+
+Parameter search: AI helped us find suitable parameters for the method (e.g. Eps, polynomial degree, buffer size).​
 
 ## Reference
 
-Liu, X. (2021). Identifying urban land use social functional units: a case study using OSM data. *International Journal of Digital Earth*, 14(12), 1798–1817. https://doi.org/10.1080/17538947.2021.1988161 *(TODO group: check the author list against the PDF)*
+Liu, Z. (2021). Identifying urban land use social functional units: a case study using OSM data. *International Journal of Digital Earth*, 14(12), 1798–1817. https://doi.org/10.1080/17538947.2021.1988161
