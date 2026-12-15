@@ -15,7 +15,7 @@ We apply the same workflow to residential buildings in the district of Lend, Gra
 ```
 GIS-Midterm-GR2/
 ├── residential_dbscan_lend.py   # main marimo notebook: full workflow, all figures
-├── src/                         # helper code  (TODO group: describe what is in here, or delete the line)
+├── src/                         # helper code 
 ├── data/                        # cached OSM downloads (parquet), created on first run
 │   ├── lend_gebaeude.parquet    #   buildings
 │   └── lend_grenze.parquet      #   district boundary
