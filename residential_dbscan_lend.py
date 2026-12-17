@@ -447,10 +447,10 @@ def _(COLOR, FIG_DIR, MIN_POLYS, plt, results):
     _fig, _ax = plt.subplots(1, _n, figsize=(7 * _n, 5), squeeze=False)
     for _a, (_name, _r) in zip(_ax[0], results.items()):
         _a.scatter(_r["x"], _r["E"], s=3, color=COLOR[_name], alpha=0.5, label="k-distance")
-        _a.plot(_r["x"], _r["fit"], c="black", lw=1.5, label="polynomial fit")
-        _a.axhline(_r["eps"], c="green", ls="--", label=f"chosen: {_r['eps']:.0f} m")
-        _a.set(title=f"{_name}: k-distance (MinPolys={MIN_POLYS})",
-               xlabel="sorted index", ylabel="Eps [m]")
+        _a.plot(_r["x"], _r["fit"], c="black", lw=1.5, label="Polynomial fit")
+        _a.axhline(_r["eps"], c="green", ls="--", label=f"Chosen: {_r['eps']:.0f} m")
+        _a.set_title(f"{_name}: Residential Building k-Distance (MinPolys={MIN_POLYS})", fontsize=14, fontweight="bold")
+        _a.set(xlabel="Sorted index", ylabel="Eps [m]")
         _a.legend()
     _fig.tight_layout()
     FIG_DIR.mkdir(exist_ok=True)
@@ -477,6 +477,7 @@ def _(
     _n = len(results)
     _fig, _ax = plt.subplots(1, _n, figsize=(8 * _n, 8), squeeze=False, layout="constrained")
 
+    # Colour scale from MinPolys up to the largest cluster
     _vmax = max(max(cluster_sizes(r["labels"]).max(), MIN_POLYS + 1) for r in results.values())
     _norm = LogNorm(vmin=MIN_POLYS, vmax=_vmax)
     _blue = LinearSegmentedColormap.from_list("blue", ["#84b9f3", "#0e3d7e"])
@@ -486,30 +487,54 @@ def _(
         _in = _lab >= 0
         _size = cluster_sizes(_lab)
         _n_cl = int(_lab.max() + 1)
+
         boundaries[_name].boundary.plot(ax=_a, color="#666666", lw=1, ls="--")
         _res[~_in].plot(ax=_a, color="#c8c8c8", edgecolor="face", linewidth=0.4)
+
         if _in.any():
             _res[_in].assign(n=_size[_lab[_in]]).plot(
                 ax=_a, column="n", cmap=_blue, norm=_norm, edgecolor="face", linewidth=0.4)
-        _a.set_title(f"{_name}: clusters (Eps={_r['eps']:.0f} m, {_n_cl} clusters)")
-        _a.set_xticks([])  
+
+        _a.set_title(f"{_name}: Residential Building Clusters (Eps={_r['eps']:.0f} m, {_n_cl} clusters)",
+                     fontsize=14, fontweight="bold")
+
+        _a.set_xticks([])  # no coordinate numbers
         _a.set_yticks([])
-        _a.set_xlabel("")  
-        _a.set_ylabel("")  
-        _a.margins(0.03)  
-        for _s in _a.spines.values():  
-                _s.set_visible(True)
-                _s.set_color("black")
-                _s.set_linewidth(1)
+        _a.set_xlabel("")  # remove the automatic "Easting" label
+        _a.set_ylabel("")  # remove the automatic "Northing" label
+        _a.margins(0.03)  # optional: small gap between boundary and frame
+
+        for _s in _a.spines.values():  # the 4 map edges form the frame
+            _s.set_visible(True)
+            _s.set_color("black")
+            _s.set_linewidth(1)
+
         add_basemap(_a)
         add_scale_bar(_a)
         add_north_arrow(_a)
 
-    _fig.colorbar(plt.cm.ScalarMappable(norm=_norm, cmap=_blue), ax=_ax[0].tolist(),
+        # Legend
+        _legend_elements = [
+            plt.Line2D([0], [0], color="#666666", lw=1,
+                       linestyle="--", label=f"Boundary of {_name}")
+        ]
+
+        _a.legend(handles=_legend_elements,
+                  loc="lower right",
+                  fontsize=12,
+                  frameon=True,
+                  facecolor="white",
+                  framealpha=1,
+                  edgecolor="black")
+
+    _fig.colorbar(plt.cm.ScalarMappable(norm=_norm, cmap=_blue),
+                  ax=_ax[0].tolist(),
                   shrink=0.6, label="Buildings in cluster (log scale)")
+
     FIG_DIR.mkdir(exist_ok=True)
     _fig.savefig(FIG_DIR / "03_clusters.png", dpi=200)
     _fig
+
     return
 
 
@@ -523,27 +548,52 @@ def _(
     plt,
     results,
 ):
-    # Figure 4: functional units 
+    # Figure 4: functional units on top of the buildings
     _n = len(results)
     _fig, _ax = plt.subplots(1, _n, figsize=(8 * _n, 8), squeeze=False, layout="constrained")
+
     for _a, (_name, _r) in zip(_ax[0], results.items()):
         boundaries[_name].boundary.plot(ax=_a, color="#666666", lw=1, ls="--")
         _r["units"].plot(ax=_a, facecolor="crimson", alpha=0.25, edgecolor="none")
         _r["res"].plot(ax=_a, color="#8c8c8c")
         _r["units"].plot(ax=_a, facecolor="none", edgecolor="crimson", linewidth=1)
-        _a.set_title(f"{_name}: functional units ({len(_r['units'])} units)")
+
+        _a.set_title(f"{_name}: Residential Functional Units ({len(_r['units'])} units)",
+                     fontsize=16, fontweight="bold")
+
         _a.set_xticks([])  
         _a.set_yticks([])
         _a.set_xlabel("")  
         _a.set_ylabel("")  
         _a.margins(0.03)  
+
         for _s in _a.spines.values():  
             _s.set_visible(True)
             _s.set_color("black")
             _s.set_linewidth(1)
+
         add_basemap(_a)
         add_scale_bar(_a)
         add_north_arrow(_a)
+
+        # Legend
+        _legend_elements = [
+            plt.Line2D([0], [0], color="#666666", lw=1,
+                       linestyle="--", label=f"Boundary of {_name}"),
+            plt.Rectangle((0, 0), 1, 1,
+                          facecolor=(0.86, 0.08, 0.24, 0.25),
+                          edgecolor="crimson", linewidth=1,
+                          label="Functional units")
+        ]
+
+        _a.legend(handles=_legend_elements,
+                  loc="lower right",
+                  fontsize=12,
+                  frameon=True,
+                  facecolor="white",
+                  framealpha=1,
+                  edgecolor="black")
+
     FIG_DIR.mkdir(exist_ok=True)
     _fig.savefig(FIG_DIR / "04_functional_units.png", dpi=200)
     _fig
@@ -561,39 +611,120 @@ def _(
     polygon_dbscan,
     results,
 ):
-    # Figure 5: how strongly does the result depend on Eps?
+    # Figure 5: Noise share depending on Eps
     _eps_test = np.arange(5, 205, 5)
-    _fig, _ax = plt.subplots(1, 2, figsize=(13, 4.5))
+
+    _fig1, _ax1 = plt.subplots(figsize=(7, 4.5))
+
     for _name, _r in results.items():
         _c = COLOR[_name]
-        _labs = [polygon_dbscan(_r["res"], _e, MIN_POLYS) for _e in _eps_test]
-        _ax[0].plot(_eps_test, [noise_share(_l) for _l in _labs], color=_c, lw=2, label=_name)
-        _ax[1].plot(_eps_test, [_l.max() + 1 for _l in _labs], color=_c, lw=2, label=_name)
-        for _e in _r["candidates"]:  # candidates (inflection points) as dots
+        _labs = [polygon_dbscan(_r["res"], _e, MIN_POLYS)
+                 for _e in _eps_test]
+
+        # Noise share
+        _ax1.plot(_eps_test, [noise_share(_l) for _l in _labs],
+                  color=_c, lw=2, label=_name)
+
+        # Candidates (inflection points) as dots
+        for _e in _r["candidates"]:
             _l = polygon_dbscan(_r["res"], _e, MIN_POLYS)
-            _ax[0].scatter(_e, noise_share(_l), color=_c, s=30, zorder=3)
-            _ax[1].scatter(_e, _l.max() + 1, color=_c, s=30, zorder=3)
-        # chosen value as a large ring
+            _ax1.scatter(_e, noise_share(_l),
+                         color=_c, s=30, zorder=3)
+
+        # Chosen value as a large ring
         _l = _r["labels"]
-        _ax[0].scatter(_r["eps"], noise_share(_l), s=140, facecolor="none", edgecolor="#191919", lw=1.5, zorder=4)
-        _ax[1].scatter(_r["eps"], _l.max() + 1, s=140, facecolor="none", edgecolor="#191919", lw=1.5, zorder=4)
-    _ax[0].set(title="Noise share decreases as Eps grows", xlabel="Eps [m]", ylabel="Noise buildings [%]")
-    _ax[1].set(title="Number of clusters", xlabel="Eps [m]", ylabel="Clusters")
-    for _a in _ax:
-        _a.grid(alpha=0.3)
-        _a.spines[["top", "right"]].set_visible(False)
-        _a.legend(frameon=False)
-    _fig.text(0.5, -0.02, "Dots = Eps candidates (inflection points), ring = chosen by the paper rule",
-              ha="center", fontsize=9, color="#666666")
-    _fig.tight_layout()
-    _fig.savefig(FIG_DIR / "05_sensitivity.png", dpi=200, bbox_inches="tight")
-    _fig
+
+        _ax1.scatter(_r["eps"], noise_share(_l),
+                     s=140, facecolor="none", edgecolor="#191919",
+                     lw=1.5, zorder=4)
+
+
+    _ax1.set_title("Noise share decreases as Eps grows",
+                   fontsize=16, fontweight="bold")
+
+    _ax1.set(xlabel="Eps [m]", ylabel="Noise buildings [%]")
+
+    _ax1.grid(alpha=0.3)
+    _ax1.spines[["top", "right"]].set_visible(False)
+    _ax1.legend(frameon=False)
+
+
+    _fig1.text(
+        0.5, -0.02,
+        "Dots = Eps candidates (inflection points), ring = chosen by the paper rule",
+        ha="center", fontsize=9, color="#666666"
+    )
+
+    _fig1.tight_layout()
+
+    FIG_DIR.mkdir(exist_ok=True)
+
+    _fig1.savefig(FIG_DIR / "05_noise_share.png",
+                  dpi=200, bbox_inches="tight")
+
+    plt.show()
+    return
+
+
+@app.cell
+def _(COLOR, FIG_DIR, MIN_POLYS, np, plt, polygon_dbscan, results):
+    # Figure 6: Number of clusters depending on Eps
+    _eps_test = np.arange(5, 205, 5)
+
+    _fig2, _ax2 = plt.subplots(figsize=(7, 4.5))
+
+    for _name, _r in results.items():
+        _c = COLOR[_name]
+        _labs = [polygon_dbscan(_r["res"], _e, MIN_POLYS)
+                 for _e in _eps_test]
+
+        # Number of clusters
+        _ax2.plot(_eps_test, [_l.max() + 1 for _l in _labs],
+                  color=_c, lw=2, label=_name)
+
+        # Candidates (inflection points) as dots
+        for _e in _r["candidates"]:
+            _l = polygon_dbscan(_r["res"], _e, MIN_POLYS)
+            _ax2.scatter(_e, _l.max() + 1,
+                         color=_c, s=30, zorder=3)
+
+        # Chosen value as a large ring
+        _l = _r["labels"]
+
+        _ax2.scatter(_r["eps"], _l.max() + 1,
+                     s=140, facecolor="none", edgecolor="#191919",
+                     lw=1.5, zorder=4)
+
+
+    _ax2.set_title("Number of clusters",
+                   fontsize=16, fontweight="bold")
+
+    _ax2.set(xlabel="Eps [m]", ylabel="Clusters")
+
+    _ax2.grid(alpha=0.3)
+    _ax2.spines[["top", "right"]].set_visible(False)
+    _ax2.legend(frameon=False)
+
+    _fig2.text(
+        0.5, -0.02,
+        "Dots = Eps candidates (inflection points), ring = chosen by the paper rule",
+        ha="center", fontsize=9, color="#666666"
+    )
+
+    _fig2.tight_layout()
+
+    FIG_DIR.mkdir(exist_ok=True)
+
+    _fig2.savefig(FIG_DIR / "06_number_of_clusters.png",
+                  dpi=200, bbox_inches="tight")
+
+    plt.show()
     return
 
 
 @app.cell
 def _(COLOR, FIG_DIR, cluster_sizes, np, plt, results):
-    # Figure 6: how large are the clusters? (cumulative distribution)
+    # Figure 7: how large are the clusters? (cumulative distribution)
     _fig, _ax = plt.subplots(figsize=(8, 4.5))
     for _name, _r in results.items():
         _lab = _r["labels"]
@@ -604,13 +735,13 @@ def _(COLOR, FIG_DIR, cluster_sizes, np, plt, results):
         _ax.step(_g, _share, where="post", color=COLOR[_name], lw=2,
                  label=f"{_name} (median {np.median(_g):.0f})")
     _ax.set(xscale="log", xlabel="Buildings per cluster (log)",
-            ylabel="Share of clusters [%]",
-            title="Cluster sizes: share of clusters with at most x buildings")
+            ylabel="Share of clusters [%]")
+    _ax.set_title("Cluster sizes: share of clusters with at most buildings", fontsize=16, fontweight="bold" )
     _ax.grid(alpha=0.3)
     _ax.spines[["top", "right"]].set_visible(False)
     _ax.legend(frameon=False)
     _fig.tight_layout()
-    _fig.savefig(FIG_DIR / "06_cluster_sizes.png", dpi=200)
+    _fig.savefig(FIG_DIR / "07_cluster_sizes.png", dpi=200)
     _fig
     return
 

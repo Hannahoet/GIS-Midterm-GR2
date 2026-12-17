@@ -29,7 +29,7 @@ File names in `data/` are German (`gebaeude` = buildings, `grenze` = boundary) o
 
 ## Hardware and environment
 
-- Tested on: macOS (Apple Silicon), 16 GB RAM; Windows 10 Pro, Lenovo ThinkPad T460p, 32 GB RAM *(TODO group: add the machines each member used, e.g. Windows laptop)*.
+- Tested on: macOS (Apple Silicon), 16 GB RAM; Windows 10 Pro, Lenovo ThinkPad T460p, 32 GB RAM ; Windows 11 Home, Acer Spin SP314-54N, 8 GB RAM*(TODO group: add the machines each member used, e.g. Windows laptop)*.
 - Python 3.14, managed by [uv](https://docs.astral.sh/uv/).
 - Main packages: marimo, geopandas, osmnx, numpy, pandas, matplotlib, contextily (see `pyproject.toml` for versions).
 - Internet is needed only on the first run (OSM download) and for the grey basemap tiles. Without internet, set `BASEMAP = False`; the analysis itself then runs offline from `data/`.
@@ -108,8 +108,9 @@ Eps candidates: 17, 23, 30 and 38 m.
 | `figures/02_k_distance.png` | k-distance curve, polynomial fit and chosen Eps |
 | `figures/03_clusters.png` | residential clusters on a basemap (colour = cluster size, grey = noise) |
 | `figures/04_functional_units.png` | functional units (buffered clusters) |
-| `figures/05_sensitivity.png` | noise share and number of clusters for Eps from 5 to 200 m |
-| `figures/06_cluster_sizes.png` | cumulative distribution of cluster sizes |
+| `figures/05_noise_share.png` | sensitivity of noise share to Eps from 5 to 200 m |
+| `figures/06_number_of_clusters.png` | sensitivity of the number of clusters to Eps from 5 to 200 m |
+| `figures/07_cluster_sizes.png` | cumulative distribution of cluster sizes |
 
 ## Data provenance and licences
 
@@ -126,7 +127,7 @@ All members contributed equally to the paper research, the report and the presen
 | Hannah | Code: basic structure of the analysis and later improvements, package definition |
 | Felix | Code: Project setup with uv; code improvements (especially visualisations); README  |
 | Antonia |  |
-| Nicole |  |
+| Nicole | Code: code improvements on visualisations; adjustments README|
 
 ## AI use
 
