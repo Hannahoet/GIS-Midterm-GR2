@@ -16,11 +16,22 @@ def _():
     import osmnx as ox
     import pandas as pd
     from matplotlib.colors import LinearSegmentedColormap, LogNorm
+    from matplotlib.font_manager import FontProperties
+    from matplotlib.offsetbox import AnchoredOffsetbox, DrawingArea, TextArea, VPacker
+    from matplotlib.patches import Polygon
+    from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
 
     return (
+        AnchoredOffsetbox,
+        AnchoredSizeBar,
+        DrawingArea,
+        FontProperties,
         LinearSegmentedColormap,
         LogNorm,
         Path,
+        Polygon,
+        TextArea,
+        VPacker,
         date,
         gpd,
         mo,
@@ -40,16 +51,16 @@ def _(mo):
     a case study using OSM data* (IJDE 2021).
 
     **Workflow:** load buildings from OSM (and save them locally) → how many can be
-    identified as residential? → estimate the search radius Eps → cluster the buildings →
-    merge clusters into functional units.
+    identified as residential? (filtering) → estimate the search radius Eps → cluster the buildings →
+    merge clusters into functional units
     """)
     return
 
 
 @app.cell
 def _(Path):
-    # ---- Settings: everything can be changed here ----
-    PLACES = {  # study area: short name -> OSM search term
+    # Settings: everything can be changed here:
+    PLACES = {  # study area
         "Lend": "Lend, Graz, Austria",
     }
     MIN_POLYS = 4        # minimum number of buildings in the neighbourhood, incl. the building itself (paper: 4)
@@ -57,10 +68,10 @@ def _(Path):
     POLY_DEGREE = 6      # degree of the polynomial for the k-distance curve
     BUFFER_M = 20        # buffer in m for the functional units
     CRS_M = 32633        # coordinate reference system (UTM 33N)
-    DATA_DIR = Path("data")      # OSM downloads are stored here
-    FIG_DIR = Path("figures")    # figures are saved here
+    DATA_DIR = Path("data")      
+    FIG_DIR = Path("figures")    
     YES_IN_LANDUSE = False  # True: building=yes counts as residential if it lies in landuse=residential
-    BASEMAP = True       # light grey background map on the map figures (needs contextily + internet)
+    BASEMAP = True       
 
     # Which OSM building types count as "residential"
     RES_BUILDING = [
@@ -86,16 +97,18 @@ def _(Path):
     )
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    Note: the file names (_gebaeude, _grenze, _landuse) and the column "abruf" are kept in German on purpose, so the already downloaded files in data/ are still found. Otherwise the notebook would download OSM again and the results could change.
+    """)
+    return
+
+
 @app.cell
 def _(CRS_M, DATA_DIR, date, gpd, ox):
-    # Note: the file names (_gebaeude, _grenze, _landuse) and the column "abruf"
-    # are kept in German on purpose, so the already downloaded files in data/
-    # are still found. Otherwise the notebook would download OSM again and the
-    # results could change.
-
+    # Loads all buildings of a district, the first time from OSM, after that from the file
     def load_buildings(name, place):
-        """Load all buildings of a district. The first time from OSM, after that from the file.
-        This way everyone in the group works with the same data (OSM changes all the time)."""
         file = DATA_DIR / f"{name.lower()}_gebaeude.parquet"
         if file.exists():
             return gpd.read_parquet(file)
@@ -133,27 +146,29 @@ def _(CRS_M, DATA_DIR, date, gpd, ox):
     return load_boundary, load_buildings, load_landuse
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    For each building: smallest radius around its centroid that contains min_polys buildings.
+    A circle around the centroid touches a building exactly when the distance centroid -> building is <= radius. So it is enough to sort the distances: the min_polys-th smallest distance is the radius. The building itself has distance 0 and is counted.
+    """)
+    return
+
+
 @app.cell
 def _(np):
     def k_distances(gdf, min_polys, max_dist=1000):
-        """For each building: smallest radius around its centroid that contains min_polys buildings.
-
-        A circle around the centroid touches a building exactly when the
-        distance centroid -> building is <= radius. So it is enough to sort
-        the distances: the min_polys-th smallest distance is the radius.
-        (The building itself has distance 0 and is counted.)
-        """
         radii = []
         for c in gdf.geometry.centroid:
             # only look at buildings within max_dist (faster)
             nearby = gdf.sindex.query(c, predicate="dwithin", distance=max_dist)
             d = np.sort(gdf.geometry.iloc[nearby].distance(c).to_numpy())
-            # buildings with fewer than min_polys neighbours are noise anyway
+            # buildings with fewer than min_polys neighbours are noise
             radii.append(d[min_polys - 1] if len(d) >= min_polys else max_dist)
         return np.sort(radii)
 
+    # Eps candidates = inflection points of the fitted k-distance curve
     def eps_candidates(E, degree):
-        """Eps candidates = inflection points of the fitted k-distance curve."""
         x = np.linspace(0, 1, len(E))
         coef = np.polyfit(x, E, degree)
         roots = np.roots(np.polyder(coef, 2))  # 2nd derivative = 0
@@ -162,15 +177,13 @@ def _(np):
         candidates = [float(v) for v in np.polyval(coef, roots) if v > 1]
         return x, np.polyval(coef, x), sorted(candidates)
 
+    # DBSCAN for polygons: cluster number per building, -1 = noise.
     def polygon_dbscan(gdf, eps, min_polys):
-        """DBSCAN for polygons. Result: cluster number per building, -1 = noise."""
-        # neighbours = all buildings with distance <= eps to the centroid
-        # (= all buildings that touch the circle with radius eps)
         i, j = gdf.sindex.query(gdf.geometry.centroid, predicate="dwithin", distance=eps)
         neighbors = [set() for _ in range(len(gdf))]
         for a, b in zip(i, j):
             neighbors[a].add(b)
-        is_core = np.array([len(n) >= min_polys for n in neighbors])  # as in the paper
+        is_core = np.array([len(n) >= min_polys for n in neighbors]) 
         for a, b in zip(i, j):
             neighbors[b].add(a)  # symmetric so clusters can merge
 
@@ -262,7 +275,7 @@ def _(FIG_DIR, plt, tag_percent):
         _ax.barh(tag_percent.index, _values, left=_left, color=_color,
                  edgecolor="white", linewidth=2, label=_column)
         for _y, (_l, _w) in enumerate(zip(_left, _values)):
-            if _w >= 6:  # only add a label if the bar is wide enough
+            if _w >= 6:  
                 _ax.text(_l + _w / 2, _y, f"{_w:.0f} %", ha="center", va="center", fontsize=9)
         _left = [a + b for a, b in zip(_left, _values)]
     _ax.set(xlim=(0, 100), xlabel="Share of all buildings [%]",
@@ -321,6 +334,14 @@ def _(
     return (results,)
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## Figures:
+    """)
+    return
+
+
 @app.cell
 def _(
     boundaries,
@@ -332,7 +353,7 @@ def _(
     results,
     tag_percent,
 ):
-    # Results table: the most important figures
+    # Results table
     _rows = {}
     for _name, _r in results.items():
         _lab = _r["labels"]
@@ -358,14 +379,19 @@ def _(
 
 
 @app.cell
-def _(BASEMAP, CRS_M, np):
-    # Map elements. Scale bar and north arrow use only matplotlib.
+def _(
+    AnchoredOffsetbox,
+    AnchoredSizeBar,
+    BASEMAP,
+    CRS_M,
+    DrawingArea,
+    FontProperties,
+    Polygon,
+    TextArea,
+    VPacker,
+    np,
+):
     # The data is in UTM (metres), so 1 map unit = 1 m and "up" = north
-    # (grid north; in Graz the difference to true north is under 1°).
-    from matplotlib.font_manager import FontProperties
-    from matplotlib.offsetbox import AnchoredOffsetbox, DrawingArea, TextArea, VPacker
-    from matplotlib.patches import Polygon
-    from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
 
     def _white_box(box):
         """Light white background so the element never collides with the data."""
@@ -389,7 +415,6 @@ def _(BASEMAP, CRS_M, np):
         ax.add_artist(bar)
 
     def add_north_arrow(ax, loc="upper right"):
-        """Small classic north arrow: half black, half white, with an N on top."""
         arrow = DrawingArea(16, 26)
         tip, left, notch, right = (8, 26), (1, 0), (8, 7), (15, 0)
         arrow.add_artist(Polygon([tip, left, notch], closed=True,
@@ -403,15 +428,10 @@ def _(BASEMAP, CRS_M, np):
         ax.add_artist(box)
 
     def add_basemap(ax):
-        """Light grey background map (Esri World Light Gray, no API key needed).
-        Needs the package contextily and internet on the first run.
-        If that is missing, the map is simply drawn without a background.
-        (CartoDB Positron would look similar but now needs an API key.)"""
         if not BASEMAP:
             return
         try:
             import contextily as cx
-            # the attribution (source of the tiles) is added automatically at the bottom
             cx.add_basemap(ax, crs=CRS_M, source=cx.providers.Esri.WorldGrayCanvas,
                            attribution_size=6, zorder=0)
         except Exception as err:
@@ -422,7 +442,7 @@ def _(BASEMAP, CRS_M, np):
 
 @app.cell
 def _(COLOR, FIG_DIR, MIN_POLYS, plt, results):
-    # Figure 2: k-distance curve with the chosen Eps (one panel per district)
+    # Figure 2: k-distance curve with the chosen Eps 
     _n = len(results)
     _fig, _ax = plt.subplots(1, _n, figsize=(7 * _n, 5), squeeze=False)
     for _a, (_name, _r) in zip(_ax[0], results.items()):
@@ -457,7 +477,6 @@ def _(
     _n = len(results)
     _fig, _ax = plt.subplots(1, _n, figsize=(8 * _n, 8), squeeze=False, layout="constrained")
 
-    # colour scale from MinPolys up to the largest cluster
     _vmax = max(max(cluster_sizes(r["labels"]).max(), MIN_POLYS + 1) for r in results.values())
     _norm = LogNorm(vmin=MIN_POLYS, vmax=_vmax)
     _blue = LinearSegmentedColormap.from_list("blue", ["#84b9f3", "#0e3d7e"])
@@ -473,12 +492,12 @@ def _(
             _res[_in].assign(n=_size[_lab[_in]]).plot(
                 ax=_a, column="n", cmap=_blue, norm=_norm, edgecolor="face", linewidth=0.4)
         _a.set_title(f"{_name}: clusters (Eps={_r['eps']:.0f} m, {_n_cl} clusters)")
-        _a.set_xticks([])  # no coordinate numbers
+        _a.set_xticks([])  
         _a.set_yticks([])
-        _a.set_xlabel("")  # remove the automatic "Easting" label
-        _a.set_ylabel("")  # remove the automatic "Northing" label
-        _a.margins(0.03)  # optional: small gap between boundary and frame
-        for _s in _a.spines.values():  # the 4 map edges form the frame
+        _a.set_xlabel("")  
+        _a.set_ylabel("")  
+        _a.margins(0.03)  
+        for _s in _a.spines.values():  
                 _s.set_visible(True)
                 _s.set_color("black")
                 _s.set_linewidth(1)
@@ -504,7 +523,7 @@ def _(
     plt,
     results,
 ):
-    # Figure 4: functional units (filled, semi-transparent) on top of the buildings
+    # Figure 4: functional units 
     _n = len(results)
     _fig, _ax = plt.subplots(1, _n, figsize=(8 * _n, 8), squeeze=False, layout="constrained")
     for _a, (_name, _r) in zip(_ax[0], results.items()):
@@ -513,12 +532,12 @@ def _(
         _r["res"].plot(ax=_a, color="#8c8c8c")
         _r["units"].plot(ax=_a, facecolor="none", edgecolor="crimson", linewidth=1)
         _a.set_title(f"{_name}: functional units ({len(_r['units'])} units)")
-        _a.set_xticks([])  # no coordinate numbers
+        _a.set_xticks([])  
         _a.set_yticks([])
-        _a.set_xlabel("")  # remove the automatic "Easting" label
-        _a.set_ylabel("")  # remove the automatic "Northing" label
-        _a.margins(0.03)  # optional: small gap between boundary and frame
-        for _s in _a.spines.values():  # the 4 map edges form the frame
+        _a.set_xlabel("")  
+        _a.set_ylabel("")  
+        _a.margins(0.03)  
+        for _s in _a.spines.values():  
             _s.set_visible(True)
             _s.set_color("black")
             _s.set_linewidth(1)
@@ -543,7 +562,6 @@ def _(
     results,
 ):
     # Figure 5: how strongly does the result depend on Eps?
-    # (takes a while, because DBSCAN runs again for every value)
     _eps_test = np.arange(5, 205, 5)
     _fig, _ax = plt.subplots(1, 2, figsize=(13, 4.5))
     for _name, _r in results.items():
