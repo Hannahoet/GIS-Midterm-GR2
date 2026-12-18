@@ -1,5 +1,3 @@
-<!-- DRAFT: written with AI help. The group must check, edit and own every sentence before submission. -->
-
 # Residential functional units in Lend (Graz): reproducing polygon DBSCAN on OSM data
 
 GST.200UB *Advanced GIS Analysis 2*, University of Graz, WS 2026 · Mid-term project · Group 2
@@ -29,7 +27,7 @@ File names in `data/` are German (`gebaeude` = buildings, `grenze` = boundary) o
 
 ## Hardware and environment
 
-- Tested on: macOS (Apple Silicon), 16 GB RAM; Windows 10 Pro, Lenovo ThinkPad T460p, 32 GB RAM ; Windows 11 Home, Acer Spin SP314-54N, 8 GB RAM*(TODO group: add the machines each member used, e.g. Windows laptop)*.
+- Tested on: macOS (Apple Silicon), 16 GB RAM; Windows 10 Pro, Lenovo ThinkPad T460p, 32 GB RAM ; Windows 11 Home, Acer Spin SP314-54N, 8 GB RAM, Windows Surface Book 3, 16 GB.
 - Python 3.14, managed by [uv](https://docs.astral.sh/uv/).
 - Main packages: marimo, geopandas, osmnx, numpy, pandas, matplotlib, contextily (see `pyproject.toml` for versions).
 - Internet is needed only on the first run (OSM download) and for the grey basemap tiles. Without internet, set `BASEMAP = False`; the analysis itself then runs offline from `data/`.
@@ -126,7 +124,7 @@ All members contributed equally to the paper research, the report and the presen
 |---|---|
 | Hannah | Code: basic structure of the analysis and later improvements, package definition |
 | Felix | Code: Project setup with uv; code improvements (especially visualisations); README  |
-| Antonia |  |
+| Antonia |Code: code improvememts; report|
 | Nicole | Code: code improvements on visualisations; adjustments README|
 
 ## AI use
