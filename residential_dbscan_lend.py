@@ -241,7 +241,7 @@ def _(PLACES, load_boundary, load_buildings, load_landuse):
 @app.cell
 def _(RES_BUILDING, buildings, mo, pd):
     # How many buildings can be identified as residential at all?
-    # Buildings tagged only building=yes are dropped by the residential filter.
+    # Buildings tagged only building=yes are dropped by the residential filter
     def _kind(tag):
         if tag in RES_BUILDING:
             return "residential (tagged)"
@@ -498,13 +498,13 @@ def _(
         _a.set_title(f"{_name}: Residential Building Clusters (Eps={_r['eps']:.0f} m, {_n_cl} clusters)",
                      fontsize=14, fontweight="bold")
 
-        _a.set_xticks([])  # no coordinate numbers
+        _a.set_xticks([])  
         _a.set_yticks([])
-        _a.set_xlabel("")  # remove the automatic "Easting" label
-        _a.set_ylabel("")  # remove the automatic "Northing" label
-        _a.margins(0.03)  # optional: small gap between boundary and frame
+        _a.set_xlabel("")  
+        _a.set_ylabel("")  
+        _a.margins(0.03)  
 
-        for _s in _a.spines.values():  # the 4 map edges form the frame
+        for _s in _a.spines.values():  
             _s.set_visible(True)
             _s.set_color("black")
             _s.set_linewidth(1)
@@ -513,7 +513,7 @@ def _(
         add_scale_bar(_a)
         add_north_arrow(_a)
 
-        # Legend
+    
         _legend_elements = [
             plt.Line2D([0], [0], color="#666666", lw=1,
                        linestyle="--", label=f"Boundary of {_name}")
@@ -534,7 +534,6 @@ def _(
     FIG_DIR.mkdir(exist_ok=True)
     _fig.savefig(FIG_DIR / "03_clusters.png", dpi=200)
     _fig
-
     return
 
 
@@ -576,7 +575,6 @@ def _(
         add_scale_bar(_a)
         add_north_arrow(_a)
 
-        # Legend
         _legend_elements = [
             plt.Line2D([0], [0], color="#666666", lw=1,
                        linestyle="--", label=f"Boundary of {_name}"),
